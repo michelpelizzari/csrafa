@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Chá de Casa Nova 🎁</title>
+  <style>
+    body { font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#eaffc4; margin:0; padding:20px; }
+    header { text-align:center; margin-bottom:20px; }
+    h1 { color:#b0e286; margin-bottom:10px; }
+    .info-text { text-align:center; font-size:16px; font-weight:600; color:#333; background:#e4f5d5; padding:15px 20px; border-radius:12px; box-shadow:0 4px 8px rgba(0,0,0,0.1); margin-bottom:20px; line-height:1.4; }
+    .tabs { display:flex; justify-content:center; gap:10px; margin-bottom:20px; flex-wrap:wrap; }
+    .tab { padding:10px 20px; border-radius:12px; cursor:pointer; font-weight:600; transition:0.3s; color:#333; background:none; border:1px solid #ccc; }
+    .tab.active { box-shadow: 0 4px 8px rgba(0,0,0,0.2); background:#e4f5d5; }
+    .container { display:flex; gap:20px; flex-wrap:wrap; justify-content:center; }
+    .card { background:#fff8f0; border-radius:16px; padding:20px; width:300px; box-shadow:0 5px 15px rgba(0,0,0,0.1); }
+    h3 { text-align:center; margin-top:0; }
+    ul { list-style:none; padding:0; margin:0; }
+    li { display:flex; justify-content:space-between; align-items:center; padding:10px; margin-bottom:10px; background:#f1f7e7; border-radius:10px; border:1px solid #ffd6d6; }
+    button { border:none; padding:8px 14px; border-radius:12px; cursor:pointer; font-weight:600; transition:all 0.3s ease; box-shadow:0 3px 6px rgba(0,0,0,0.1); }
+    .btn-reserve { background:#0b76ff; color:#fff; }
+    .btn-reserve:hover { background:#005ce6; transform:scale(1.05); box-shadow:0 5px 10px rgba(0,0,0,0.2); }
+    .btn-reserve:active { transform:scale(0.95); box-shadow:0 2px 5px rgba(0,0,0,0.2); }
+    .btn-remove { background:#ff3c38; color:#fff; margin-left:5px; }
+    .btn-remove:hover { background:#cc2a25; transform:scale(1.05); box-shadow:0 5px 10px rgba(0,0,0,0.2); }
+    .btn-remove:active { transform:scale(0.95); box-shadow:0 2px 5px rgba(0,0,0,0.2); }
+    .small { font-size:13px; color:#555; text-align:center; }
+    .reservedBy { font-size:13px; color:#333; }
+    .qty-badge { background:#b0e286; color:#fff; padding:3px 7px; border-radius:8px; font-weight:700; font-size:13px; margin-right:5px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Chá de Casa Nova 🎉</h1>
+  <p class="info-text">
+    Estamos construindo nosso cantinho com muito amor.<br>
+    Se quiser nos ajudar a temperar essa nova fase, escolha um presente da lista e marque o seu.<br>
+    Com carinho, Rafa & Arthur 💚<br>
+    Data: 07/12/2025<br>
+    Obs: os itens nas cores preta, cinza ou de inox
+  </p>
+</header>
+
+<div class="tabs">
+  <div class="tab active" data-category="Todos">Todos</div>
+  <div class="tab" data-category="Cozinha">Cozinha 🍳</div>
+  <div class="tab" data-category="Quarto">Quarto 🛏️</div>
+  <div class="tab" data-category="Banheiro">Banheiro 🚿</div>
+</div>
+
+<div class="container">
+  <div class="card">
+    <h3>Presentes disponíveis</h3>
+    <ul id="availableList"></ul>
+    <p id="emptyAvailable" class="small" style="display:none">Nenhum presente disponível.</p>
+  </div>
+
+  <div class="card">
+    <h3>Presentes reservados</h3>
+    <ul id="reservedList"></ul>
+    <p id="emptyReserved" class="small" style="display:none">Nenhum presente reservado.</p>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+import { getDatabase, ref, onValue, push, set, get, remove } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBgj7-saY67HyDNVcR_Ephnrhh1D6GZEcA",
+  authDomain: "chadecasarafa.firebaseapp.com",
+  databaseURL: "https://chadecasarafa-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "chadecasarafa",
+  storageBucket: "chadecasarafa.appspot.com",
+  messagingSenderId: "573130377267",
+  appId: "1:573130377267:web:aa5a32a8657b6e3b17fb46"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const availableRef = ref(db, 'available');
+const reservedRef = ref(db, 'reserved');
+
+// Força reset da lista se necessário
+const FORCE_RESET = true;  // <-- define true pra testar se limpa e atualiza
+
+const initialItems = [
+  { name:"Potes de vidro", qty:10, category:"Cozinha" },
+  { name:"Forma", qty:2, category:"Cozinha" },
+  { name:"Jogo de sobremesa", qty:1, category:"Cozinha" },
+  { name:"Jogo americano", qty:2, category:"Cozinha" },
+  { name:"Batedeira", qty:1, category:"Cozinha" },
+  { name:"Ralador", qty:1, category:"Cozinha" },
+  { name:"Escorredor de macarrão", qty:1, category:"Cozinha" },
+  { name:"Tábua de corte (vidro)", qty:1, category:"Cozinha" },
+  { name:"Pote para Frios", qty:1, category:"Cozinha" },
+  { name:"Conjunto de colheres de silicone", qty:1, category:"Cozinha" },
+  { name:"Triturador elétrico", qty:1, category:"Cozinha" },
+  { name:"Travessa", qty:3, category:"Cozinha" },
+  { name:"Kit churrasco", qty:1, category:"Cozinha" },
+  { name:"Escorredor de louça", qty:1, category:"Cozinha" },
+  { name:"Copos para cerveja", qty:1, category:"Cozinha" },
+  { name:"Porta temperos giratório", qty:1, category:"Cozinha" },
+  { name:"Potes herméticos", qty:10, category:"Cozinha" },
+  { name:"Peneiras de vários tamanhos", qty:1, category:"Cozinha" },
+  { name:"Copos", qty:2, category:"Cozinha" },
+  { name:"Kit pano de louça", qty:5, category:"Cozinha" },
+  { name:"Lixeiro cozinha", qty:1, category:"Cozinha" },
+  { name:"Forma de pizza", qty:1, category:"Cozinha" },
+  { name:"Jarra de vidro", qty:1, category:"Cozinha" },
+  { name:"Térmica de café grande", qty:1, category:"Cozinha" },
+  { name:"Térmica de café pequena", qty:1, category:"Cozinha" },
+  { name:"Descanso de panela", qty:4, category:"Cozinha" },
+  { name:"Kit medidor de cozinha", qty:1, category:"Cozinha" },
+  { name:"Tapete para cozinha", qty:3, category:"Cozinha" },
+  { name:"Kit de banheiro (lixeira, escova sanitária, porta escova de dente,etc.)", qty:1, category:"Banheiro" },
+  { name:"Toalha de banho", qty:5, category:"Banheiro" },
+  { name:"Toalha de rosto", qty:5, category:"Banheiro" },
+  { name:"Cesto de Roupa", qty:1, category:"Banheiro" },
+  { name:"Tapete para Banheiro", qty:3, category:"Banheiro" },
+  { name:"Ferro de Passar", qty:1, category:"Banheiro" },
+  { name:"Varal de Chão", qty:1, category:"Banheiro" },
+  { name:"Balde e Bacia", qty:1, category:"Banheiro" },
+  { name:"Vassoura e Rodo", qty:1, category:"Banheiro" },
+  { name:"Aspirador de Pó", qty:1, category:"Banheiro" },
+  { name:"Mop ou Esfregão", qty:1, category:"Banheiro" },
+  { name:"Jogo de Cama (lençol, fronhas, etc)", qty:6, category:"Quarto" },
+  { name:"Travesseiros", qty:2, category:"Quarto" },
+  { name:"Cobertor", qty:2, category:"Quarto" },
+  { name:"Ventilador", qty:1, category:"Quarto" },
+];
+
+let allAvailableItems = [];
+let allReservedItems = [];
+let currentCategory = "Todos";
+
+// Inicializa ou força reset
+async function initializeItems() {
+  if (FORCE_RESET) {
+    await set(availableRef, null);
+    await set(reservedRef, null);
+    for (const item of initialItems) {
+      await push(availableRef, item);
+    }
+    console.log("🧹 Reset forçado: dados reinicializados.");
+  } else {
+    const snap = await get(availableRef);
+    if (!snap.exists()) {
+      for (const item of initialItems) {
+        await push(availableRef, item);
+      }
+      console.log("Dados iniciais inseridos porque estava vazio.");
+    }
+  }
+}
+
+// Listeners únicos
+onValue(availableRef, (snapshot) => {
+  allAvailableItems = [];
+  snapshot.forEach(child => {
+    allAvailableItems.push({ key: child.key, ...child.val() });
+  });
+  renderLists();
+});
+
+onValue(reservedRef, (snapshot) => {
+  allReservedItems = [];
+  snapshot.forEach(child => {
+    allReservedItems.push({ key: child.key, ...child.val() });
+  });
+  renderLists();
+});
+
+// Renderizar
+function renderLists() {
+  const availableList = document.getElementById('availableList');
+  const reservedList = document.getElementById('reservedList');
+  const emptyAvailable = document.getElementById('emptyAvailable');
+  const emptyReserved = document.getElementById('emptyReserved');
+
+  availableList.innerHTML = '';
+  reservedList.innerHTML = '';
+
+  const filteredAvailable = allAvailableItems.filter(item =>
+    item.qty > 0 && (currentCategory === "Todos" || item.category === currentCategory)
+  );
+
+  const filteredReserved = allReservedItems.filter(item =>
+    currentCategory === "Todos" || item.category === currentCategory
+  );
+
+  emptyAvailable.style.display = filteredAvailable.length > 0 ? 'none' : 'block';
+  emptyReserved.style.display = filteredReserved.length > 0 ? 'none' : 'block';
+
+  filteredAvailable.forEach(item => {
+    const li = document.createElement('li');
+    const qtySpan = document.createElement('span');
+    qtySpan.className = 'qty-badge';
+    qtySpan.textContent = item.qty;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = item.name;
+
+    const btn = document.createElement('button');
+    btn.textContent = 'Reservar';
+    btn.className = 'btn-reserve';
+    btn.onclick = () => reserveItem(item.key, item);
+
+    li.append(qtySpan, nameSpan, btn);
+    availableList.appendChild(li);
+  });
+
+  filteredReserved.forEach(item => {
+    const li = document.createElement('li');
+    const qtySpan = document.createElement('span');
+    qtySpan.className = 'qty-badge';
+    qtySpan.textContent = item.qty;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = item.name;
+
+    const reservedBy = document.createElement('span');
+    reservedBy.className = 'reservedBy';
+    reservedBy.textContent = `Reservado por: ${item.reservedBy || 'Anônimo'}`;
+
+    const btn = document.createElement('button');
+    btn.textContent = 'Remover';
+    btn.className = 'btn-remove';
+    btn.onclick = () => removeReservation(item.key, item);
+
+    li.append(qtySpan, nameSpan, reservedBy, btn);
+    reservedList.appendChild(li);
+  });
+}
+
+// Abas de categoria
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    currentCategory = tab.dataset.category;
+    renderLists();
+  });
+});
+
+// Inicializa ao carregar
+initializeItems().then(() => {
+  renderLists();
+});
+
+</script>
+
+</body>
+</html>
